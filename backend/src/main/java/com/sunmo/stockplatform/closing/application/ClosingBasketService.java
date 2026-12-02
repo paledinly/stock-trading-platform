@@ -1,7 +1,7 @@
 /*
  * 마감 후보 바구니 기록(docs/CLOSING_BASKETS.md)이에요.
  * 15:15 공식 평가(FORWARD)의 최종·관찰 후보에서 미리 정한 고르기 방식으로 매일 5종목씩 고르고,
- * 그날 종가 매수 → 다음 거래일 종가 매도(보조: 시가 매도)의 비용 뺀 수익을 일봉으로 채점해요.
+ * 그날 종가 매수 → 다음 거래일 시가 매도(보조: 종가 매도)의 비용 뺀 수익을 일봉으로 채점해요.
  *   A 점수 상위 · B 마감 강도(15:15 직전 당일 고저 범위 안 위치) 상위 · C 거래대금 급증(상승 종목 중 20일 평균 대비) 상위
  *   R 무작위(씨앗 = 날짜) · ALL 후보 전체
  * 고르기에 쓰는 값은 모두 평가 시각(evaluated_as_of) 이전 자료예요. 추천·점수 로직은 이 기록을 읽지 않아요.
@@ -80,14 +80,14 @@ public class ClosingBasketService {
 
     public record Refresh(int pickedDays, int scored) { }
 
-    /** 바구니 하나의 하루 결과예요. top5는 채점된 종목 평균, top1은 1위 종목 수익이에요(종가 청산, %). */
-    public record BasketDay(BigDecimal top5, BigDecimal top1, BigDecimal top5Open, int scored) { }
+    /** 바구니 하나의 하루 결과예요. top5는 채점된 종목 평균, top1은 1위 종목 수익이에요(다음 날 시가 청산, %). top5Close는 종가 청산 참고값이에요. */
+    public record BasketDay(BigDecimal top5, BigDecimal top1, BigDecimal top5Close, int scored) { }
 
     public record Day(LocalDate date, boolean counted, Map<String, BasketDay> baskets) { }
 
-    /** 판정 하나예요. 평균은 모두 종가 청산 비용 뺀 %예요. */
+    /** 판정 하나예요. 평균은 모두 다음 날 시가 청산 비용 뺀 %예요(meanClose만 종가 청산 참고). */
     public record Gate(String basket, String label, String verdict, int days, int winsVsRandom, BigDecimal meanNet,
-            BigDecimal meanVsRandom, BigDecimal meanVsAll, BigDecimal meanTop1, BigDecimal meanOpen, int referenceDays,
+            BigDecimal meanVsRandom, BigDecimal meanVsAll, BigDecimal meanTop1, BigDecimal meanClose, int referenceDays,
             BigDecimal referenceMeanNet) { }
 
     public record Pick(String basket, int rank, String stockCode, String stockName, BigDecimal metric, String status,
@@ -304,7 +304,7 @@ public class ClosingBasketService {
         Map<LocalDate, Boolean> counted = new TreeMap<>();
         Map<LocalDate, Map<String, List<Object[]>>> rows = new TreeMap<>();
         jdbc.query("""
-                select recommendation_date, basket, rank, counted, net_close_pct, net_open_pct from closing_basket_pick
+                select recommendation_date, basket, rank, counted, net_open_pct, net_close_pct from closing_basket_pick
                 where status = 'COMPLETE' order by recommendation_date, basket, rank""", rs -> {
             LocalDate date = rs.getDate(1).toLocalDate();
             counted.put(date, rs.getBoolean(4));
@@ -356,7 +356,7 @@ public class ClosingBasketService {
                 : meanNet.signum() > 0 && vsRandom.signum() > 0 && vsAll.signum() > 0 && wins >= GATE_WIN_DAYS ? "PASS" : "FAIL";
         return new Gate(basket, LABELS.get(basket), verdict, gated.size(), wins, meanNet, vsRandom, vsAll,
                 mean(gated.stream().map(d -> d.baskets().get(basket).top1()).toList()),
-                mean(gated.stream().map(d -> d.baskets().get(basket).top5Open()).toList()), reference.size(),
+                mean(gated.stream().map(d -> d.baskets().get(basket).top5Close()).toList()), reference.size(),
                 mean(reference.stream().map(d -> d.baskets().get(basket).top5()).toList()));
     }
 

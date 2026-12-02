@@ -6,16 +6,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ClosingBasketPanel, type BasketSummary } from './ClosingBasketPanel'
 
 const gate = (basket: string, label: string) => ({ basket, label, verdict: 'PENDING', days: 3, winsVsRandom: 2, meanNet: 0.42, meanVsRandom: 0.1,
-  meanVsAll: -0.05, meanTop1: 1.5, meanOpen: 0.2, referenceDays: 9, referenceMeanNet: -0.31 })
+  meanVsAll: -0.05, meanTop1: 1.5, meanClose: 0.2, referenceDays: 9, referenceMeanNet: -0.31 })
 const summary: BasketSummary = {
   countFrom: '2026-12-03', gateDays: 40, gateWinDays: 22, confirmDays: 20,
   gates: [gate('A', '점수 상위'), gate('B', '마감 강도 상위'), gate('C', '거래대금 급증 상위')],
   latestDate: '2026-12-04',
   latest: [
-    { basket: 'A', rank: 1, stockCode: '005930', stockName: '삼성전자', metric: 53, status: 'COMPLETE', netClosePct: 2.34, netOpenPct: 1 },
+    { basket: 'A', rank: 1, stockCode: '005930', stockName: '삼성전자', metric: 53, status: 'COMPLETE', netClosePct: 1, netOpenPct: 2.34 },
     { basket: 'B', rank: 1, stockCode: '000660', stockName: 'SK하이닉스', metric: 0.9, status: 'PENDING', netClosePct: null, netOpenPct: null },
   ],
-  days: [{ date: '2026-12-03', counted: true, baskets: { A: { top5: 0.42, top1: 1.5, top5Open: 0.2, scored: 5 }, ALL: { top5: -0.12, top1: null, top5Open: 0, scored: 200 } } }],
+  days: [{ date: '2026-12-03', counted: true, baskets: { A: { top5: 0.42, top1: 1.5, top5Close: 0.2, scored: 5 }, ALL: { top5: -0.12, top1: null, top5Close: 0, scored: 200 } } }],
 }
 
 beforeEach(() => {

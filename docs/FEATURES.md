@@ -37,7 +37,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 마감 추천 v9.1 자동 실행·가상 진입·성과 | `CLOSING_AUTOMATION_ENABLED` | 켜짐 | 켜짐 | 실험 ([ADR-008](decisions/ADR-008-CLOSING-V9-DECISION-CRITERIA.md)·[ADR-010](decisions/ADR-010-CLOSING-PRIMARY-SAMPLE-ALL-PRECISION.md) 판정 2026-11-09 "중단", 자동 실행·기록은 계속) | [TRADING_STRATEGY](TRADING_STRATEGY.md) |
 | 마감 후보 관측 (미선정 후보 동일 규칙 평가) | 자동화에 포함, `CLOSING_OBSERVATION_SUBSCRIPTION_LIMIT` | 켜짐, 10 | 켜짐, 10 | 실험 | [TRADING_STRATEGY](TRADING_STRATEGY.md) |
-| 마감 후보 바구니 (A 점수·B 마감 강도·C 거래대금 급증 상위 5, 무작위·전체 대비 다음 날 종가 채점) | `closing.baskets.enabled` | 켜짐 | 켜짐 | 실험 (Forward 기록, 12-03부터 40일) | [CLOSING_BASKETS](CLOSING_BASKETS.md) |
+| 마감 후보 바구니 (A 점수·B 마감 강도·C 거래대금 급증 상위 5, 무작위·전체 대비 다음 날 시가 청산 채점) | `closing.baskets.enabled` | 켜짐 | 켜짐 | 실험 (Forward 기록, 12-03부터 40일) | [CLOSING_BASKETS](CLOSING_BASKETS.md) |
 | 일별 수집 완결성 | 자동화에 포함 | 켜짐 | 켜짐 | 운영 | [OPERATIONS](OPERATIONS.md#마감-파이프라인-일별-완결성) |
 
 ### 연구용 수집

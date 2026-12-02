@@ -12,6 +12,7 @@ Run: python shadow_daily.py              (scheduled 21:30 daily; reads the repos
 """
 import datetime as dt
 import json
+import os
 import math
 import statistics
 import sys
@@ -40,7 +41,8 @@ DART_FLAGS = {'D_BUYBACK': '자기주식취득', 'D_SUPPLY': '공급계약', 'D_
               'D_CB': '전환사채권발행결정'}
 RECORDS = HERE / 'records'
 FLAGS = RECORDS / 'flags'
-STATUS_URL = 'http://localhost:8080/api/v1/market-data/intraday-research/status'
+# 백엔드가 다른 PC에서 돌면 SHADOW_STATUS_URL로 그 주소를 줘요(정정 3). 선택·청산 정의는 그대로예요.
+STATUS_URL = os.environ.get('SHADOW_STATUS_URL', 'http://localhost:8080/api/v1/market-data/intraday-research/status')
 SEOUL = dt.timezone(dt.timedelta(hours=9))
 
 

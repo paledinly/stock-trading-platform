@@ -136,8 +136,9 @@ class ClosingBasketServiceTest {
         assertThat(summary.latest()).extracting(ClosingBasketService.Pick::basket).doesNotContain("ALL");
         var day = summary.days().get(0);
         assertThat(day.counted()).isFalse();
-        // A의 채점된 종목: 6(0), 1(+5), 3(−3), 4(+10) → 평균 +3, 1위(2)는 SUSPECT라 1위 수익 없음
-        assertThat(day.baskets().get("A").top5()).isEqualByComparingTo("3");
+        // A의 채점된 종목(시가 청산): 6(0), 1(+2), 3(−1), 4(0) → 평균 +0.25, 종가 청산 참고는 0·5·−3·10 → +3. 1위(2)는 SUSPECT라 1위 수익 없음
+        assertThat(day.baskets().get("A").top5()).isEqualByComparingTo("0.25");
+        assertThat(day.baskets().get("A").top5Close()).isEqualByComparingTo("3");
         assertThat(day.baskets().get("A").top1()).isNull();
         assertThat(summary.gates()).extracting(ClosingBasketService.Gate::verdict).containsOnly("PENDING");
         assertThat(summary.gates().get(0).referenceDays()).isEqualTo(1);
