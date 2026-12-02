@@ -71,3 +71,9 @@
 .closingNotice{margin-top:10px;padding:12px 16px;border:1px solid var(--warn-border);border-radius:var(--r-lg);background:var(--warn-bg);color:var(--text-2);font-size:13px}
 .closingNotice b{color:var(--warn-fg)}.closingNotice p{margin:4px 0 0;line-height:1.55}
 .closingListEmpty{margin:0;padding:14px;border:1px dashed var(--border);border-radius:var(--r-md);color:var(--text-muted);font-size:13px}
+.closingBaskets{margin-top:14px;padding:16px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface)}.closingBaskets h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}.closingBaskets h3{margin:16px 0 8px;font-size:14px}
+.basketTag{padding:2px 9px;border:1px solid var(--warn-border);border-radius:var(--r-pill);color:var(--warn-fg);font-size:11px;font-weight:500}
+.basketPicks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.basketCard{padding:10px 12px;border-radius:var(--r-sm);background:var(--surface-2)}.basketCard b{font-size:13px}.basketCard small{display:block;margin-top:6px;color:var(--text-muted)}
+.basketCard ol{margin:6px 0 0;padding-left:18px;font-size:12px}.basketCard li{margin:2px 0}.basketCard li span{margin-right:6px}.basketCard em{font-style:normal;font-variant-numeric:tabular-nums}
+.basketTable{display:flex;flex-direction:column;gap:4px}.basketRow{display:grid;grid-template-columns:minmax(150px,1.6fr) repeat(7,minmax(70px,1fr));gap:8px;align-items:center;padding:8px 12px;border-radius:var(--r-sm);background:var(--surface-2);font-size:12px;font-variant-numeric:tabular-nums}.basketRow.days{grid-template-columns:minmax(130px,1.4fr) repeat(5,minmax(70px,1fr))}.basketRow.head{background:transparent;color:var(--text-muted);font-size:11px}
+@media(max-width:720px){.basketPicks{grid-template-columns:1fr 1fr}.basketTable{overflow-x:auto}.basketRow{min-width:720px}.basketRow.days{min-width:480px}}
