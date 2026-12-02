@@ -5,6 +5,7 @@
  */
 import { CANDIDATE_GROUPS, byScoreThenTradingValue, candidateGroup, tradingValueLabel } from './candidateGroups'
 import { indicatorLine, type HealthIndicators } from './todayTimeline'
+import { ClosingBasketPanel } from './ClosingBasketPanel'
 import { FormEvent, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import './closingRecommendation.css'
@@ -981,6 +982,7 @@ export function ClosingRecommendationPage({ advanced = false }: { advanced?: boo
             {rows.map(item => <RecommendationCard key={item.id} item={item} performance={performanceByRecommendation.get(item.id)} decision={(decisions.data ?? []).find(row => row.recommendationId === item.id)} advanced={advanced} />)}
           </div>
         </section>
+        <ClosingBasketPanel />
 
         {advanced && candidateObservations.data && <details className="closingSection">
           <summary><b>전체 후보 관측 (선택 편향 확인)</b><span>최종 추천 {candidateObservations.data.selected} · 미선정 {candidateObservations.data.unselected} · 완료 {candidateObservations.data.completed}/{candidateObservations.data.candidates}</span></summary>
