@@ -134,6 +134,10 @@ class ClosingBasketServiceTest {
         var summary = later.summary();
         assertThat(summary.latestDate()).isEqualTo(LocalDate.parse(DAY));
         assertThat(summary.latest()).extracting(ClosingBasketService.Pick::basket).doesNotContain("ALL");
+        assertThat(summary.pickDates()).containsExactly(LocalDate.parse(DAY));
+        // 고른 날이면 그날 종목을, 고른 적 없는 날이면 가장 최근 날 종목을 보여줘요.
+        assertThat(later.summary(LocalDate.parse(DAY)).pickDate()).isEqualTo(LocalDate.parse(DAY));
+        assertThat(later.summary(LocalDate.parse(DAY).minusDays(30)).pickDate()).isEqualTo(LocalDate.parse(DAY));
         var day = summary.days().get(0);
         assertThat(day.counted()).isFalse();
         // A의 채점된 종목(시가 청산): 6(0), 1(+2), 3(−1), 4(0) → 평균 +0.25, 종가 청산 참고는 0·5·−3·10 → +3. 1위(2)는 SUSPECT라 1위 수익 없음

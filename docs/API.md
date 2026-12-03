@@ -107,7 +107,7 @@ ScannerType: `VOLUME`, `PRICE_RISE`, `MOMENTUM`, `VOLUME_BREAKOUT`, `TURNOVER_BR
 | GET | `/closing-recommendations/decisions` | 보유/매도 판단 조회 | `date`, `runId` |
 | POST | `/closing-recommendations/candidate-observations/track` | 전체 후보(선정·미선정) 관측 재계산 | `runId`(필수), `targetRate`, `stopRate` |
 | GET | `/closing-recommendations/candidate-observations` | 전체 후보 관측 조회. 공식 추천 성과와 별도 집계다. | `runId`(필수) |
-| GET | `/closing-recommendations/baskets` | 마감 후보 바구니(검증 중 기록): 판정 `gates[]`(A·B·C별 판정·일수·평균·무작위/전체 대비·참고 평균), 최근 날짜 `latest[]`(바구니·순위·종목·상태·비용 뺀 수익), 날짜별 `days[]`. [CLOSING_BASKETS](CLOSING_BASKETS.md) | 없음 |
+| GET | `/closing-recommendations/baskets` | 마감 후보 바구니(검증 중 기록): 판정 `gates[]`(A·B·C별 판정·일수·평균·무작위/전체 대비·참고 평균), `pickDate`에 고른 종목 `latest[]`(바구니·순위·종목·상태·비용 뺀 수익), 고른 날짜 목록 `pickDates[]`(최근순), 날짜별 `days[]`. [CLOSING_BASKETS](CLOSING_BASKETS.md) | `date`(기본·고른 적 없는 날이면 가장 최근 날) |
 | POST | `/closing-recommendations/baskets/refresh` | 아직 고르지 않은 날 고르기·채점(되채우기). 2026-12-03 전 날짜는 판정에 세지 않는다. | `from`(기본 10일 전) |
 | GET | `/closing-recommendations/strategy-analytics` | 기간별 전략 분석 | `from`, `to` |
 | GET | `/closing-recommendations/account-performance` | 계좌 성과. 현재 항상 "사용 불가" 응답을 돌려준다. | 없음 |

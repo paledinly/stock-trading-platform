@@ -51,8 +51,8 @@ A·B·C는 상위 5종목이다. 같은 값이면 평가 시각 누적 거래대
 
 ## 5. 조회
 
-- 화면: 마감 추천 → '매일 후보 바구니'(최근 날짜의 바구니별 종목, 판정 표, 최근 10일).
-- API: `GET /api/v1/closing-recommendations/baskets`, 되채우기 `POST /api/v1/closing-recommendations/baskets/refresh?from=YYYY-MM-DD`.
+- 화면: 마감 추천 → '매일 후보 바구니'(고른 날짜의 바구니별 종목과 시가·종가 매도 수익, 판정 표, 최근 10일). 날짜 목록이나 최근 날짜 표의 날짜를 누르면 지난 날 종목과 채점을 본다.
+- API: `GET /api/v1/closing-recommendations/baskets?date=YYYY-MM-DD`(생략하면 가장 최근 날), 되채우기 `POST /api/v1/closing-recommendations/baskets/refresh?from=YYYY-MM-DD`.
 
 ## 6. 과거 재계산 (참고, 판정 아님)
 

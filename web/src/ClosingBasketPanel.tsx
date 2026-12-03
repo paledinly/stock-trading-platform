@@ -3,7 +3,8 @@
  * 15:15 공식 평가의 최종·관찰 후보에서 미리 정한 방식(A 점수, B 마감 강도, C 거래대금 급증)으로 매일 5종목을 고르고,
  * 그날 종가 매수 → 다음 거래일 시가 매도의 비용 뺀 수익을 무작위·후보 전체와 비교해요. 검증 중이라 추천이 아니에요.
  */
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 type Gate = { basket: string; label: string; verdict: string; days: number; winsVsRandom: number; meanNet: number | null
   meanVsRandom: number | null; meanVsAll: number | null; meanTop1: number | null; meanClose: number | null
@@ -13,7 +14,7 @@ type Pick = { basket: string; rank: number; stockCode: string; stockName: string
 type BasketDay = { top5: number | null; top1: number | null; top5Close: number | null; scored: number }
 type Day = { date: string; counted: boolean; baskets: Record<string, BasketDay> }
 export type BasketSummary = { countFrom: string; gateDays: number; gateWinDays: number; confirmDays: number; gates: Gate[]
-  latestDate: string | null; latest: Pick[]; days: Day[] }
+  latestDate: string | null; latest: Pick[]; days: Day[]; pickDate?: string | null; pickDates?: string[] }
 
 const VERDICT: Record<string, string> = { PENDING: '기록 중', PASS: '통과', FAIL: '미달' }
 const LABEL: Record<string, string> = { A: '점수 상위', B: '마감 강도 상위', C: '거래대금 급증 상위', R: '무작위' }
@@ -22,22 +23,31 @@ const STATUS: Record<string, string> = { PENDING: '채점 대기', COMPLETE: '�
 const pct = (value: number | null | undefined) => value == null ? '-' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`
 const tone = (value: number | null | undefined) => value == null || value === 0 ? '' : value > 0 ? 'gain' : 'loss'
 
-async function load(): Promise<BasketSummary> {
-  const response = await fetch('/api/v1/closing-recommendations/baskets')
+async function load(date: string | null): Promise<BasketSummary> {
+  const response = await fetch(`/api/v1/closing-recommendations/baskets${date ? `?date=${date}` : ''}`)
   if (!response.ok) throw new Error('후보 바구니를 불러오지 못했어요.')
   return response.json()
 }
 
 export function ClosingBasketPanel() {
-  const summary = useQuery({ queryKey: ['closing-baskets'], queryFn: load })
+  const [date, setDate] = useState<string | null>(null)
+  const summary = useQuery({ queryKey: ['closing-baskets', date], queryFn: () => load(date), placeholderData: keepPreviousData })
   const data = summary.data
+  const shown = data?.pickDate ?? data?.latestDate ?? null
+  const dates = data?.pickDates ?? (data?.latestDate ? [data.latestDate] : [])
   const recent = [...(data?.days ?? [])].reverse().slice(0, 10)
   return <section className="closingBaskets" aria-label="후보 바구니">
     <h2>매일 후보 바구니 <span className="basketTag">검증 중 · 추천 아님</span></h2>
     <p className="closingNote">15:15 공식 평가의 최종·관찰 후보에서 미리 정한 방식으로 매일 5종목을 골라, 그날 종가 매수 → 다음 거래일 시가 매도의 비용 뺀 수익을 무작위·후보 전체와 비교해요. {data?.countFrom ?? '2026-12-03'}부터 {data?.gateDays ?? 40}일을 판정에 세요.</p>
     {summary.isError && <p className="closingEmpty">후보 바구니를 불러오지 못했어요.</p>}
     {data && <>
-      <h3>{data.latestDate ? `${data.latestDate} 고른 종목` : '아직 고른 날이 없어요'}</h3>
+      <div className="basketDateBar">
+        <h3>{shown ? `${shown} 고른 종목` : '아직 고른 날이 없어요'}</h3>
+        {dates.length > 1 && <label>날짜 <select value={shown ?? ''} onChange={event => setDate(event.target.value)}>
+          {dates.map(value => <option key={value} value={value}>{value}{value === data.latestDate ? ' (최근)' : ''}</option>)}
+        </select></label>}
+      </div>
+      <p className="closingNote">수익은 그날 종가 매수 → 다음 거래일 시가 매도(판정 기준)이고, 괄호는 다음 거래일 종가 매도(참고)예요. 다음 거래일 일봉(18:30 수집)이 들어온 뒤 채점돼요.</p>
       <div className="basketPicks">
         {['A', 'B', 'C', 'R'].map(basket => {
           const picks = (data.latest ?? []).filter(pick => pick.basket === basket)
@@ -47,6 +57,7 @@ export function ClosingBasketPanel() {
             <ol>{picks.map(pick => <li key={pick.stockCode}>
               <span>{pick.stockName ?? pick.stockCode}</span>
               <em className={tone(pick.netOpenPct)}>{pick.status === 'COMPLETE' ? pct(pick.netOpenPct) : STATUS[pick.status] ?? pick.status}</em>
+              {pick.status === 'COMPLETE' && <small className="basketClose">({pct(pick.netClosePct)})</small>}
             </li>)}</ol>
           </div>
         })}
@@ -66,11 +77,11 @@ export function ClosingBasketPanel() {
         </div>)}
       </div>
       {recent.length > 0 && <>
-        <h3>최근 날짜별 (5종목 평균, 다음 날 시가 청산)</h3>
+        <h3>최근 날짜별 (5종목 평균, 다음 날 시가 청산 · 날짜를 누르면 그날 종목)</h3>
         <div className="basketTable">
           <div className="basketRow days head"><span>날짜</span><span>A</span><span>B</span><span>C</span><span>무작위</span><span>전체</span></div>
-          {recent.map(day => <div className="basketRow days" key={day.date}>
-            <span>{day.date}{day.counted ? '' : ' (참고)'}</span>
+          {recent.map(day => <div className={`basketRow days${day.date === shown ? ' selected' : ''}`} key={day.date}>
+            <span><button type="button" className="basketDay" onClick={() => setDate(day.date)}>{day.date}{day.counted ? '' : ' (참고)'}</button></span>
             {['A', 'B', 'C', 'R', 'ALL'].map(basket => <span key={basket} className={tone(day.baskets[basket]?.top5)}>{pct(day.baskets[basket]?.top5)}</span>)}
           </div>)}
         </div>
