@@ -261,7 +261,7 @@ public class ClosingBasketService {
                 .sorted(Comparator.comparing(metric, Comparator.reverseOrder()).thenComparing(tie)).limit(TOP).toList();
     }
 
-    /** 하는 일: 다음 거래일 일봉이 들어온 PENDING 기록을 채점해요. 돌려주는 것: 채점한 행 수. */
+    /** 하는 일: 다음 거래일 일봉이 들어온 PENDING 기록을 채점해요. 일봉이 없는 종목은 다음 거래일 다음 날에야 NO_DATA로 정해요. 돌려주는 것: 채점한 행 수. */
     int evaluate() {
         LocalDate today = calendar.today();
         int done = 0;
@@ -286,6 +286,10 @@ public class ClosingBasketService {
                 BigDecimal open = decimal(row.get("next_open"));
                 BigDecimal close = decimal(row.get("next_close"));
                 BigDecimal gap = pct(open, entry);
+                // 다음 거래일 당일에는 일봉 수집(18:30)이 아직 진행 중일 수 있어요. 없는 종목은 다음 날까지 기다린 뒤에만 NO_DATA로 정해요.
+                boolean missing = entry == null || open == null || close == null;
+                if (missing && !today.isAfter(next))
+                    continue;
                 String status = entry == null || open == null || close == null || entry.signum() <= 0 ? "NO_DATA"
                         : gap == null || gap.abs().compareTo(SUSPECT_GAP) > 0 ? "SUSPECT" : "COMPLETE";
                 done += jdbc.update("""

@@ -129,6 +129,9 @@ class ClosingBasketServiceTest {
         assertThat((BigDecimal) one.get("NET_CLOSE_PCT")).isEqualByComparingTo("5");
         assertThat((BigDecimal) one.get("NET_OPEN_PCT")).isEqualByComparingTo("2");
         assertThat(status("000002")).isEqualTo("SUSPECT");
+        // 다음 거래일 당일에는 일봉이 아직 들어오는 중일 수 있어 기다리고, 그다음 날에도 없으면 NO_DATA예요.
+        assertThat(status("000005")).isEqualTo("PENDING");
+        service("2026-10-15T01:00:00Z").refresh(LocalDate.parse(DAY));
         assertThat(status("000005")).isEqualTo("NO_DATA");
 
         var summary = later.summary();
