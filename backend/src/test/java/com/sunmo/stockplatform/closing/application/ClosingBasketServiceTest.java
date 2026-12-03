@@ -129,11 +129,18 @@ class ClosingBasketServiceTest {
         assertThat((BigDecimal) one.get("NET_CLOSE_PCT")).isEqualByComparingTo("5");
         assertThat((BigDecimal) one.get("NET_OPEN_PCT")).isEqualByComparingTo("2");
         assertThat(status("000002")).isEqualTo("SUSPECT");
+        // 다음 거래일 당일에는 일봉이 아직 들어오는 중일 수 있어 기다리고, 그다음 날에도 없으면 NO_DATA예요.
+        assertThat(status("000005")).isEqualTo("PENDING");
+        service("2026-10-15T01:00:00Z").refresh(LocalDate.parse(DAY));
         assertThat(status("000005")).isEqualTo("NO_DATA");
 
         var summary = later.summary();
         assertThat(summary.latestDate()).isEqualTo(LocalDate.parse(DAY));
         assertThat(summary.latest()).extracting(ClosingBasketService.Pick::basket).doesNotContain("ALL");
+        assertThat(summary.pickDates()).containsExactly(LocalDate.parse(DAY));
+        // 고른 날이면 그날 종목을, 고른 적 없는 날이면 가장 최근 날 종목을 보여줘요.
+        assertThat(later.summary(LocalDate.parse(DAY)).pickDate()).isEqualTo(LocalDate.parse(DAY));
+        assertThat(later.summary(LocalDate.parse(DAY).minusDays(30)).pickDate()).isEqualTo(LocalDate.parse(DAY));
         var day = summary.days().get(0);
         assertThat(day.counted()).isFalse();
         // A의 채점된 종목(시가 청산): 6(0), 1(+2), 3(−1), 4(0) → 평균 +0.25, 종가 청산 참고는 0·5·−3·10 → +3. 1위(2)는 SUSPECT라 1위 수익 없음

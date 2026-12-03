@@ -1,7 +1,7 @@
 /**
  * 마감 후보 바구니 테스트예요. fetch를 가짜로 바꿔 고른 종목, 판정 표, 날짜별 결과가 보이는지 확인해요.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ClosingBasketPanel, type BasketSummary } from './ClosingBasketPanel'
 
@@ -33,4 +33,20 @@ it('shows the picks, the gate and the recent days as unverified', async () => {
   expect(screen.getAllByText('기록 중')).toHaveLength(3)
   expect(screen.getAllByText('9일 -0.31%')).toHaveLength(3)
   expect(screen.getByText('-0.12%')).toBeInTheDocument()
+})
+
+it('loads the picks of an earlier date when it is chosen', async () => {
+  const fetchMock = vi.fn().mockImplementation(async (url: string) => ({ ok: true, status: 200, json: async () => url.includes('date=2026-12-03')
+    ? { ...summary, pickDate: '2026-12-03', pickDates: ['2026-12-04', '2026-12-03'],
+      latest: [{ basket: 'C', rank: 1, stockCode: '035720', stockName: '카카오', metric: 3, status: 'COMPLETE', netClosePct: -1.2, netOpenPct: 0.8 }] }
+    : { ...summary, pickDate: '2026-12-04', pickDates: ['2026-12-04', '2026-12-03'] } }))
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ClosingBasketPanel /></QueryClientProvider>)
+
+  fireEvent.change(await screen.findByRole('combobox'), { target: { value: '2026-12-03' } })
+  expect(await screen.findByText('2026-12-03 고른 종목')).toBeInTheDocument()
+  expect(screen.getByText('카카오')).toBeInTheDocument()
+  expect(screen.getByText('+0.80%')).toBeInTheDocument()
+  expect(screen.getByText('(-1.20%)')).toBeInTheDocument()
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/closing-recommendations/baskets?date=2026-12-03'))
 })

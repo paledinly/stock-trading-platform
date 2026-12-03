@@ -94,7 +94,7 @@ public class ClosingBasketService {
             BigDecimal netClosePct, BigDecimal netOpenPct) { }
 
     public record Summary(LocalDate countFrom, int gateDays, int gateWinDays, int confirmDays, List<Gate> gates,
-            LocalDate latestDate, List<Pick> latest, List<Day> days) { }
+            LocalDate latestDate, List<Pick> latest, List<Day> days, LocalDate pickDate, List<LocalDate> pickDates) { }
 
     private final JdbcTemplate jdbc;
     private final ClosingTradingCalendar calendar;
@@ -261,7 +261,7 @@ public class ClosingBasketService {
                 .sorted(Comparator.comparing(metric, Comparator.reverseOrder()).thenComparing(tie)).limit(TOP).toList();
     }
 
-    /** 하는 일: 다음 거래일 일봉이 들어온 PENDING 기록을 채점해요. 돌려주는 것: 채점한 행 수. */
+    /** 하는 일: 다음 거래일 일봉이 들어온 PENDING 기록을 채점해요. 일봉이 없는 종목은 다음 거래일 다음 날에야 NO_DATA로 정해요. 돌려주는 것: 채점한 행 수. */
     int evaluate() {
         LocalDate today = calendar.today();
         int done = 0;
@@ -286,6 +286,10 @@ public class ClosingBasketService {
                 BigDecimal open = decimal(row.get("next_open"));
                 BigDecimal close = decimal(row.get("next_close"));
                 BigDecimal gap = pct(open, entry);
+                // 다음 거래일 당일에는 일봉 수집(18:30)이 아직 진행 중일 수 있어요. 없는 종목은 다음 날까지 기다린 뒤에만 NO_DATA로 정해요.
+                boolean missing = entry == null || open == null || close == null;
+                if (missing && !today.isAfter(next))
+                    continue;
                 String status = entry == null || open == null || close == null || entry.signum() <= 0 ? "NO_DATA"
                         : gap == null || gap.abs().compareTo(SUSPECT_GAP) > 0 ? "SUSPECT" : "COMPLETE";
                 done += jdbc.update("""
@@ -301,6 +305,11 @@ public class ClosingBasketService {
 
     /** 하는 일: 판정과 날짜별 바구니 결과, 가장 최근 날의 고른 종목을 돌려줘요. */
     public Summary summary() {
+        return summary(null);
+    }
+
+    /** 하는 일: summary()와 같고, 고른 종목은 requested 날짜 것을 돌려줘요(없거나 고른 적 없는 날이면 가장 최근 날). */
+    public Summary summary(LocalDate requested) {
         Map<LocalDate, Boolean> counted = new TreeMap<>();
         Map<LocalDate, Map<String, List<Object[]>>> rows = new TreeMap<>();
         jdbc.query("""
@@ -327,15 +336,18 @@ public class ClosingBasketService {
         List<Gate> gates = new ArrayList<>();
         for (String basket : TESTED)
             gates.add(gate(basket, days));
-        Date max = jdbc.queryForObject("select max(recommendation_date) from closing_basket_pick", Date.class);
-        LocalDate latest = max == null ? null : max.toLocalDate();
-        List<Pick> picks = latest == null ? List.of() : jdbc.query("""
+        List<LocalDate> pickDates = jdbc.query(
+                "select distinct recommendation_date from closing_basket_pick order by recommendation_date desc",
+                (rs, i) -> rs.getDate(1).toLocalDate());
+        LocalDate latest = pickDates.isEmpty() ? null : pickDates.get(0);
+        LocalDate shown = requested != null && pickDates.contains(requested) ? requested : latest;
+        List<Pick> picks = shown == null ? List.of() : jdbc.query("""
                 select p.basket, p.rank, p.stock_code, s.stock_name, p.metric, p.status, p.net_close_pct, p.net_open_pct
                 from closing_basket_pick p left join stock s on s.id = p.stock_id
                 where p.recommendation_date = ? and p.basket <> 'ALL' order by p.basket, p.rank""",
                 (rs, i) -> new Pick(rs.getString(1), rs.getInt(2), rs.getString(3), rs.getString(4), rs.getBigDecimal(5),
-                        rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8)), Date.valueOf(latest));
-        return new Summary(COUNT_FROM, GATE_DAYS, GATE_WIN_DAYS, CONFIRM_DAYS, gates, latest, picks, days);
+                        rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8)), Date.valueOf(shown));
+        return new Summary(COUNT_FROM, GATE_DAYS, GATE_WIN_DAYS, CONFIRM_DAYS, gates, latest, picks, days, shown, pickDates);
     }
 
     /** 판정 하나를 계산해요. 그 바구니·무작위·전체가 모두 채점된 판정 대상 날만 처음 40일까지 세요. */

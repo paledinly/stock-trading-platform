@@ -23,10 +23,11 @@ public class ClosingBasketController {
         this.baskets = baskets;
     }
 
-    /** 판정, 날짜별 바구니 결과, 가장 최근 날의 고른 종목이에요. */
+    /** 판정, 날짜별 바구니 결과, date(기본 가장 최근 날)에 고른 종목이에요. */
     @GetMapping
-    public ClosingBasketService.Summary summary() {
-        return baskets.summary();
+    public ClosingBasketService.Summary summary(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return baskets.summary(date);
     }
 
     /** from(기본 10일 전)부터 아직 고르지 않은 날을 고르고 채점할 수 있는 기록을 채점해요. */
