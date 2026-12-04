@@ -12,7 +12,8 @@ export default defineConfig({
   server: {
     port: 5173,
     // ⚠️ 확인 필요: 특정 ngrok(외부 접속 터널) 주소가 하드코딩돼 있어요. 터널 주소가 바뀌면 접속이 막히고, 개인 주소가 저장소에 남는 것으로 보여요.
-    allowedHosts: ['enchilada-amulet-unknotted.ngrok-free.dev'],
+    // '.ts.net'은 Tailscale(내 기기끼리만 연결되는 사설망) 주소예요. `tailscale serve`로 휴대폰 등 내 기기에서만 이 화면을 열 수 있어요(docs/OPERATIONS.md).
+    allowedHosts: ['enchilada-amulet-unknotted.ngrok-free.dev', '.ts.net'],
     proxy: {
       '/api': 'http://localhost:8080',
       '/actuator': 'http://localhost:8080',

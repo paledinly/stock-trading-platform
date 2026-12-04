@@ -68,6 +68,17 @@ Windows Home 호스트 설정:
 - Windows Update 사용 시간: 설정 > Windows 업데이트 > 고급 옵션 > 사용 시간을 수동 08:00~18:00으로 지정해 장중 재부팅을 막는다. Home은 업데이트 연기 정책이 제한적이므로 장 마감 후 수동으로 업데이트·재시작한다.
 - 시간 동기화: `w32time`은 자동 시작·실행 상태여야 한다(`Get-Service w32time`). 설정은 [호스트 시계 동기화](#호스트-시계-동기화)를 따른다.
 
+## 외부에서 혼자 보기 (Tailscale)
+
+백엔드에는 로그인·인증이 없다. 공개 주소(ngrok, Vercel 등)로 열면 누구나 기록을 바꾸는 API를 부를 수 있으므로, 내 기기끼리만 연결되는 Tailscale로 연다.
+
+1. 이 PC와 휴대폰에 Tailscale을 설치하고 같은 계정으로 로그인한다.
+2. 이 PC에서 화면 개발 서버를 켠다(`web`에서 `npm run dev`, 5173).
+3. 이 PC에서 `tailscale serve --bg 5173`을 실행한다. `tailscale serve status`에 나오는 `https://<PC 이름>.<tailnet>.ts.net` 주소를 휴대폰에서 연다. API(`/api`)와 실시간 스트림은 vite가 8080으로 넘겨준다.
+4. 끄려면 `tailscale serve reset`이다. `tailscale funnel`(인터넷 공개)은 쓰지 않는다.
+
+PC나 백엔드가 꺼지면 화면은 열리지 않거나 데이터를 불러오지 못한다.
+
 ## 시작 순서
 
 1. `.env`의 DB, Redis, KIS 자격정보를 확인한다.
