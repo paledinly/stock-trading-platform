@@ -155,6 +155,34 @@ class AdjustedDailySweepServiceTest {
     }
 
     /**
+     * 그날 저녁 잠정 종가로 저장된 마지막 날이 다음 날 공식 값으로 바뀌면, 전체를 다시 받지 않고 그 행만 고치는지 확인해요.
+     * 준비: 금요일 저녁 첫 sweep에서 금요일 종가가 101(잠정)로 저장되고, 10/6 응답에서는 금요일이 100(공식)으로 와요.
+     * 기대: 호출 1번, 재계산 0, 전체 조회 0이고 금요일 종가는 100으로 고쳐져요.
+     */
+    @Test
+    void settlingTheProvisionalLastDayIsNotARebase() {
+        when(client.fetchAdjusted(eq("005930"), eq(START), any())).thenAnswer(call -> {
+            LocalDate upper = call.getArgument(2);
+            return upper.equals(FRIDAY) ? rows(FRIDAY, 100, date -> date.equals(FRIDAY) ? "101" : "100")
+                    : rows(upper, 40, date -> "100");
+        });
+        run(service("2026-10-02T09:30:00Z"));
+        assertThat(jdbc.queryForObject("select close_price from daily_adjusted_candle where trade_date = ?",
+                BigDecimal.class, FRIDAY)).isEqualByComparingTo("101");
+
+        LocalDate recentFrom = NEXT_SESSION.minusDays(140);
+        when(client.fetchAdjusted("005930", recentFrom, NEXT_SESSION)).thenReturn(rows(NEXT_SESSION, 90, date -> "100")
+                .stream().filter(row -> !row.date().isBefore(recentFrom)).toList());
+        var settled = run(service("2026-10-06T09:30:00Z"));
+
+        assertThat(settled.calls()).isEqualTo(1);
+        assertThat(settled.revisedRows()).isZero();
+        assertThat(settled.fullFetches()).isZero();
+        assertThat(jdbc.queryForObject("select close_price from daily_adjusted_candle where trade_date = ?",
+                BigDecimal.class, FRIDAY)).isEqualByComparingTo("100");
+    }
+
+    /**
      * 장 중에는 sweep을 거부하는지 확인해요.
      * 준비: 거래일 10:00(서울) 시각으로 서비스를 만들어요.
      * 기대: start가 false, 중단 사유 SESSION_GUARD, 처리 0이고 KIS는 호출되지 않아요.
