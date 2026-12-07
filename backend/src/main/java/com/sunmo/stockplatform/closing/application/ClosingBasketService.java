@@ -59,6 +59,8 @@ public class ClosingBasketService {
     static final int MIN_DAILY_ROWS = 100;
     static final int LOOKBACK_DAYS = 10;
     static final BigDecimal SUSPECT_GAP = new BigDecimal("30");
+    /** NO_DATA(일봉 없음)는 다음 거래일부터 이 기간(일) 동안 다시 채점해요. 수집이 끊겨 늦게 들어오는 일봉 대비예요(AI 계획 채점과 같은 방식). */
+    static final int RETRY_DAYS = 7;
     /** 평가 시각 직전 30분 안의 Broad 스냅샷만 고르기 값으로 써요. */
     static final Duration SNAPSHOT_WINDOW = Duration.ofMinutes(30);
 
@@ -261,12 +263,14 @@ public class ClosingBasketService {
                 .sorted(Comparator.comparing(metric, Comparator.reverseOrder()).thenComparing(tie)).limit(TOP).toList();
     }
 
-    /** 하는 일: 다음 거래일 일봉이 들어온 PENDING 기록을 채점해요. 일봉이 없는 종목은 다음 거래일 다음 날에야 NO_DATA로 정해요. 돌려주는 것: 채점한 행 수. */
+    /** 하는 일: 다음 거래일 일봉이 들어온 PENDING 기록을 채점해요. 일봉이 없는 종목은 다음 거래일 다음 날에야 NO_DATA로 정하고, 그 뒤 RETRY_DAYS일 동안 다시 채점해요. 돌려주는 것: 채점한 행 수. */
     int evaluate() {
         LocalDate today = calendar.today();
         int done = 0;
         for (LocalDate date : jdbc.queryForList("""
-                select distinct recommendation_date from closing_basket_pick where status = 'PENDING' order by 1""", Date.class)
+                select distinct recommendation_date from closing_basket_pick
+                where status = 'PENDING' or (status = 'NO_DATA' and next_date >= ?) order by 1""", Date.class,
+                Date.valueOf(today.minusDays(RETRY_DAYS)))
                 .stream().map(Date::toLocalDate).toList()) {
             LocalDate next = calendar.nextTradingDay(date);
             if (next.isAfter(today))
@@ -276,11 +280,11 @@ public class ClosingBasketService {
             if (rows == null || rows < MIN_DAILY_ROWS)
                 continue;
             for (Map<String, Object> row : jdbc.queryForList("""
-                    select distinct p.stock_id, d.close_price entry_close, n.open_price next_open, n.close_price next_close
+                    select distinct p.stock_id, p.status, d.close_price entry_close, n.open_price next_open, n.close_price next_close
                     from closing_basket_pick p
                       left join daily_adjusted_candle d on d.stock_id = p.stock_id and d.trade_date = ?
                       left join daily_adjusted_candle n on n.stock_id = p.stock_id and n.trade_date = ?
-                    where p.recommendation_date = ? and p.status = 'PENDING'""", Date.valueOf(date), Date.valueOf(next),
+                    where p.recommendation_date = ? and p.status in ('PENDING', 'NO_DATA')""", Date.valueOf(date), Date.valueOf(next),
                     Date.valueOf(date))) {
                 BigDecimal entry = decimal(row.get("entry_close"));
                 BigDecimal open = decimal(row.get("next_open"));
@@ -288,7 +292,7 @@ public class ClosingBasketService {
                 BigDecimal gap = pct(open, entry);
                 // 다음 거래일 당일에는 일봉 수집(18:30)이 아직 진행 중일 수 있어요. 없는 종목은 다음 날까지 기다린 뒤에만 NO_DATA로 정해요.
                 boolean missing = entry == null || open == null || close == null;
-                if (missing && !today.isAfter(next))
+                if (missing && (!today.isAfter(next) || "NO_DATA".equals(row.get("status"))))
                     continue;
                 String status = entry == null || open == null || close == null || entry.signum() <= 0 ? "NO_DATA"
                         : gap == null || gap.abs().compareTo(SUSPECT_GAP) > 0 ? "SUSPECT" : "COMPLETE";

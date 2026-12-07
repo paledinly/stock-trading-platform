@@ -150,6 +150,11 @@ class ClosingBasketServiceTest {
         assertThat(summary.gates()).extracting(ClosingBasketService.Gate::verdict).containsOnly("PENDING");
         assertThat(summary.gates().get(0).referenceDays()).isEqualTo(1);
         assertThat(summary.gates().get(0).days()).isZero();
+
+        // 수집이 끊겨 일봉이 늦게 들어오면 7일 안에는 다시 채점해요.
+        candle(5, LocalDate.parse(NEXT), "100", "103", "1000");
+        service("2026-10-19T10:00:00Z").refresh(LocalDate.parse(DAY));
+        assertThat(status("000005")).isEqualTo("COMPLETE");
     }
 
     @Test
