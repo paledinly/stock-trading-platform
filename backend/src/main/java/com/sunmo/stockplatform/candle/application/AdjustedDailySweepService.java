@@ -168,14 +168,18 @@ public class AdjustedDailySweepService {
                     LocalDate from = full ? start : latest.minusDays(settings.refreshDays());
                     List<DailyCandle> rows = new ArrayList<>();
                     calls += fetch(stock.getStockCode(), from, latest, rows);
-                    Saved result = save(stock.getId(), rows);
-                    // A changed overlap means KIS re-based the adjusted history (corporate action): reload it all.
-                    // 겹친 구간 가격이 바뀌었다면 기업행사로 수정주가가 다시 계산된 것이라 전체 구간을 다시 받아요.
+                    // The last stored day was saved the same evening with a provisional close/high; KIS settles it
+                    // the next day, so a change on that day alone is not a re-base.
+                    // 마지막으로 저장한 날은 그날 저녁의 잠정 종가·고가라서 다음 날 공식 값으로 바뀌어요. 그날 변경은 재계산으로 세지 않아요.
+                    LocalDate provisional = full ? null : state.coveredThrough();
+                    Saved result = save(stock.getId(), rows, provisional);
+                    // A changed older row means KIS re-based the adjusted history (corporate action): reload it all.
+                    // 그보다 과거 가격이 바뀌었다면 기업행사로 수정주가가 다시 계산된 것이라 전체 구간을 다시 받아요.
                     if (!full && result.revised() > 0) {
                         full = true;
                         rows.clear();
                         calls += fetch(stock.getStockCode(), start, latest, rows);
-                        Saved reloaded = save(stock.getId(), rows);
+                        Saved reloaded = save(stock.getId(), rows, null);
                         result = new Saved(result.saved() + reloaded.saved(), result.revised() + reloaded.revised());
                     }
                     if (full) fullFetches++;
@@ -221,11 +225,6 @@ public class AdjustedDailySweepService {
     }
 
     /**
-     * 하는 일: 받은 일봉을 한 트랜잭션 안에서 저장해요. 없는 날짜는 새로 넣고, 가격이나 거래량이 바뀐 날짜는 고쳐 써요.
-     * 받는 것: 종목 ID, 받은 일봉 목록(같은 날짜가 중복되면 마지막 것만 써요).
-     * 돌려주는 것: 새로 넣은 행 수와 가격이 바뀐 행 수.
-     */
-    /**
      * 하는 일: 종목당 최대 호출 수를 정해요. 한 번에 100거래일(달력으로 약 145일)을 받으므로 기간을 덮을 만큼 + 1회예요.
      * 예: 210일 → 4회(하한), 1100일(약 3년) → 9회.
      */
@@ -233,7 +232,13 @@ public class AdjustedDailySweepService {
         return Math.max(MIN_CALLS_PER_STOCK, (settings.lookbackDays() + 144) / 145 + 1);
     }
 
-    private Saved save(long stockId, List<DailyCandle> rows) {
+    /**
+     * 하는 일: 받은 일봉을 한 트랜잭션 안에서 저장해요. 없는 날짜는 새로 넣고, 가격이나 거래량이 바뀐 날짜는 고쳐 써요.
+     * 받는 것: 종목 ID, 받은 일봉 목록(같은 날짜가 중복되면 마지막 것만 써요),
+     * 잠정값으로 저장돼 있던 날(이 날짜부터는 값이 바뀌어도 재계산으로 세지 않아요, 없으면 null).
+     * 돌려주는 것: 새로 넣은 행 수와 재계산으로 본(가격이 바뀐) 행 수.
+     */
+    private Saved save(long stockId, List<DailyCandle> rows, LocalDate provisional) {
         if (rows.isEmpty())
             return new Saved(0, 0);
         return transaction.execute(tx -> {
@@ -259,9 +264,11 @@ public class AdjustedDailySweepService {
                     inserts.add(new Object[] { stockId, Date.valueOf(row.date()), row.open(), row.high(), row.low(),
                             row.close(), row.volume(), row.tradingValue(), now });
                 } else if (priceChanged(stored, row) || stored.volume() != row.volume()) {
-                    // Only a price change means the adjusted history was re-based; volume can move with after-hours.
-                    // 가격이 바뀐 경우만 재계산(revised)으로 세요. 거래량은 시간외 거래로도 바뀔 수 있어요.
-                    if (priceChanged(stored, row)) revised++;
+                    // Only a price change before the provisional day means the adjusted history was re-based;
+                    // volume can move with after-hours.
+                    // 잠정값으로 저장된 날보다 과거의 가격이 바뀐 경우만 재계산(revised)으로 세요. 거래량은 시간외 거래로도 바뀔 수 있어요.
+                    boolean settling = provisional != null && !row.date().isBefore(provisional);
+                    if (priceChanged(stored, row) && !settling) revised++;
                     jdbc.update("""
                             update daily_adjusted_candle set open_price=?, high_price=?, low_price=?, close_price=?,
                                 volume=?, trading_value=?, fetched_at=? where stock_id=? and trade_date=?""",
