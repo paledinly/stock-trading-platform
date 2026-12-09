@@ -1,10 +1,11 @@
 /**
- * 종목 하나의 하루 가격 흐름(1분봉)을 그려요. AI 장전 기록·채점과 후보 평가 표에서 종목을 누르면 그 줄 바로 밑에 펼쳐져요.
+ * 종목 하나의 하루 가격 흐름(1분봉)을 그려요. AI 장전 기록·채점과 후보 평가 표, 마감 추천의 후보 바구니에서 종목을 누르면 펼쳐져요.
  * /api/v1/stocks/{code}/intraday-flow?date=로 받아요. 실시간 구독과 상관없는 KIS 분봉 조회라 구독 안 된 종목도 보여요.
  * 장중이면 1분마다 새로 받아요. 선은 1분 종가, 점선은 첫 분봉 시가(채점 기준 시가→종가와 같은 기준)예요.
  */
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import './aiPlan.css'
 
 export type FlowBar = { time: string; open: number; high: number; low: number; close: number; volume: number }
 export type Flow = { stockCode: string; date: string; status: string; message: string | null; live: boolean; fetchedAt: string;

@@ -50,3 +50,23 @@ it('loads the picks of an earlier date when it is chosen', async () => {
   expect(screen.getByText('(-1.20%)')).toBeInTheDocument()
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/closing-recommendations/baskets?date=2026-12-03'))
 })
+
+it('opens the one-minute price flow of a picked stock above the gate table', async () => {
+  const flow = { stockCode: '005930', date: '2026-12-04', status: 'OK', message: null, live: false, fetchedAt: '2026-12-04T07:00:00Z',
+    open: 100, high: 110, low: 95, last: 105, changeFromOpenPct: 5, volume: 3000,
+    bars: [{ time: '09:00', open: 100, high: 101, low: 99, close: 100, volume: 1000 }, { time: '09:01', open: 100, high: 110, low: 95, close: 105, volume: 2000 }] }
+  const fetchMock = vi.fn().mockImplementation(async (url: string) => ({ ok: true, status: 200,
+    json: async () => url.includes('intraday-flow') ? flow : summary }))
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ClosingBasketPanel /></QueryClientProvider>)
+
+  fireEvent.click(await screen.findByRole('button', { name: '삼성전자' }))
+  expect(await screen.findByLabelText('1분봉 가격 흐름')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/v1/stocks/005930/intraday-flow?date=2026-12-04')
+  const chart = screen.getByLabelText('삼성전자 가격 흐름')
+  const gate = screen.getByText(/^판정 \(처음/)
+  expect(chart.compareDocumentPosition(gate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+  expect(screen.queryByLabelText('삼성전자 가격 흐름')).not.toBeInTheDocument()
+})

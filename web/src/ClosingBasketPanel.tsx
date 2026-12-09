@@ -2,9 +2,11 @@
  * 마감 후보 바구니(docs/CLOSING_BASKETS.md)예요.
  * 15:15 공식 평가의 최종·관찰 후보에서 미리 정한 방식(A 점수, B 마감 강도, C 거래대금 급증)으로 매일 5종목을 고르고,
  * 그날 종가 매수 → 다음 거래일 시가 매도의 비용 뺀 수익을 무작위·후보 전체와 비교해요. 검증 중이라 추천이 아니에요.
+ * 종목을 누르면 고른 날의 1분봉 흐름(PriceFlow, AI 장전과 같은 그래프)이 판정 표 위에 펼쳐져요.
  */
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { PriceFlow } from './PriceFlow'
 
 type Gate = { basket: string; label: string; verdict: string; days: number; winsVsRandom: number; meanNet: number | null
   meanVsRandom: number | null; meanVsAll: number | null; meanTop1: number | null; meanClose: number | null
@@ -31,6 +33,8 @@ async function load(date: string | null): Promise<BasketSummary> {
 
 export function ClosingBasketPanel() {
   const [date, setDate] = useState<string | null>(null)
+  const [open, setOpen] = useState<{ code: string; name: string } | null>(null)
+  const choose = (value: string) => { setDate(value); setOpen(null) }
   const summary = useQuery({ queryKey: ['closing-baskets', date], queryFn: () => load(date), placeholderData: keepPreviousData })
   const data = summary.data
   const shown = data?.pickDate ?? data?.latestDate ?? null
@@ -43,25 +47,32 @@ export function ClosingBasketPanel() {
     {data && <>
       <div className="basketDateBar">
         <h3>{shown ? `${shown} 고른 종목` : '아직 고른 날이 없어요'}</h3>
-        {dates.length > 1 && <label>날짜 <select value={shown ?? ''} onChange={event => setDate(event.target.value)}>
+        {dates.length > 1 && <label>날짜 <select value={shown ?? ''} onChange={event => choose(event.target.value)}>
           {dates.map(value => <option key={value} value={value}>{value}{value === data.latestDate ? ' (최근)' : ''}</option>)}
         </select></label>}
       </div>
-      <p className="closingNote">수익은 그날 종가 매수 → 다음 거래일 시가 매도(판정 기준)이고, 괄호는 다음 거래일 종가 매도(참고)예요. 다음 거래일 일봉(18:30 수집)이 들어온 뒤 채점돼요.</p>
+      <p className="closingNote">종목을 누르면 그날 1분봉 흐름이 판정 표 위에 보여요. 수익은 그날 종가 매수 → 다음 거래일 시가 매도(판정 기준)이고, 괄호는 다음 거래일 종가 매도(참고)예요. 다음 거래일 일봉(18:30 수집)이 들어온 뒤 채점돼요.</p>
       <div className="basketPicks">
         {['A', 'B', 'C', 'R'].map(basket => {
           const picks = (data.latest ?? []).filter(pick => pick.basket === basket)
           return <div className="basketCard" key={basket}>
             <b>{basket} · {LABEL[basket]}</b>
             {picks.length === 0 && <small>해당 종목 없음</small>}
-            <ol>{picks.map(pick => <li key={pick.stockCode}>
-              <span>{pick.stockName ?? pick.stockCode}</span>
+            <ol>{picks.map(pick => <li key={pick.stockCode} className={open?.code === pick.stockCode ? 'selected' : undefined}>
+              <button type="button" className="basketStock" aria-expanded={open?.code === pick.stockCode}
+                onClick={() => setOpen(open?.code === pick.stockCode ? null : { code: pick.stockCode, name: pick.stockName ?? pick.stockCode })}>
+                {pick.stockName ?? pick.stockCode}</button>
               <em className={tone(pick.netOpenPct)}>{pick.status === 'COMPLETE' ? pct(pick.netOpenPct) : STATUS[pick.status] ?? pick.status}</em>
               {pick.status === 'COMPLETE' && <small className="basketClose">({pct(pick.netClosePct)})</small>}
             </li>)}</ol>
           </div>
         })}
       </div>
+      {open && shown && <div className="basketFlow">
+        <div className="basketFlowHead"><h3>{open.name} <small>{open.code} · {shown} 1분봉 (이날 종가에 사서 다음 거래일 시가에 팔아요)</small></h3>
+          <button type="button" onClick={() => setOpen(null)}>닫기</button></div>
+        <PriceFlow code={open.code} date={shown} name={open.name} />
+      </div>}
       <h3>판정 (처음 {data.gateDays}일, 무작위를 이긴 날 {data.gateWinDays}일 이상)</h3>
       <div className="basketTable">
         <div className="basketRow head"><span>방식</span><span>판정</span><span>일수</span><span>평균(5종목)</span><span>1위만</span><span>무작위 대비</span><span>전체 대비</span><span>참고(판정 전)</span></div>
@@ -81,7 +92,7 @@ export function ClosingBasketPanel() {
         <div className="basketTable">
           <div className="basketRow days head"><span>날짜</span><span>A</span><span>B</span><span>C</span><span>무작위</span><span>전체</span></div>
           {recent.map(day => <div className={`basketRow days${day.date === shown ? ' selected' : ''}`} key={day.date}>
-            <span><button type="button" className="basketDay" onClick={() => setDate(day.date)}>{day.date}{day.counted ? '' : ' (참고)'}</button></span>
+            <span><button type="button" className="basketDay" onClick={() => choose(day.date)}>{day.date}{day.counted ? '' : ' (참고)'}</button></span>
             {['A', 'B', 'C', 'R', 'ALL'].map(basket => <span key={basket} className={tone(day.baskets[basket]?.top5)}>{pct(day.baskets[basket]?.top5)}</span>)}
           </div>)}
         </div>
