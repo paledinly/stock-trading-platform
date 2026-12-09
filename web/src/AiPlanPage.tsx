@@ -13,6 +13,7 @@ import { AiWatchPanel } from './AiWatchPanel'
 import { AiCandidatePanel } from './AiCandidatePanel'
 import { PriceFlow } from './PriceFlow'
 import { RecordCalendar, monthRange, seoulToday, type DayMark } from './RecordCalendar'
+import { cleanAiJson } from './aiJsonInput'
 
 // 아래 타입은 /api/v1/ai-plans 응답 모양이에요. 퍼센트 값은 2가 2%예요.
 /** 날짜별 계획 한 판의 요약이에요. scored는 성과 집계에 쓰는 판(장 시작 전 마지막 판)인지예요. */
@@ -110,9 +111,9 @@ export function AiPlanPage() {
   const currentId = selected ?? (dayPlans.find(plan => plan.scored) ?? dayPlans[0])?.id ?? null
   const detail = useQuery({ queryKey: ['ai-plans', 'detail', currentId], queryFn: () => get<Detail>(`/api/v1/ai-plans/${currentId}`), enabled: currentId != null })
 
-  const check = useMutation({ mutationFn: () => post('/api/v1/ai-plans/check', raw), onSuccess: setResult })
+  const check = useMutation({ mutationFn: () => post('/api/v1/ai-plans/check', cleanAiJson(raw)), onSuccess: setResult })
   const save = useMutation({
-    mutationFn: () => post('/api/v1/ai-plans', raw),
+    mutationFn: () => post('/api/v1/ai-plans', cleanAiJson(raw)),
     onSuccess: data => {
       setResult(data)
       if (data.saved && data.plan) {
