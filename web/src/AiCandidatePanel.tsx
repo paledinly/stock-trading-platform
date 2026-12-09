@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { pct } from './AiPlanPage'
 import { PriceFlow } from './PriceFlow'
 import { RecordCalendar, monthRange, seoulToday, type DayMark } from './RecordCalendar'
+import { cleanAiJson } from './aiJsonInput'
 
 // 아래 타입은 /api/v1/ai-candidates 응답 모양이에요. 퍼센트 값은 2가 2%예요.
 type PoolStock = { rank: number; stockCode: string; stockName: string }
@@ -83,9 +84,9 @@ export function AiCandidatePanel() {
   const currentId = selected ?? (dayItems.find(item => item.counted) ?? dayItems[0])?.id ?? null
   const detail = useQuery({ queryKey: ['ai-candidates', 'detail', currentId], queryFn: () => get<Detail>(`${BASE}/${currentId}`), enabled: currentId != null })
 
-  const check = useMutation({ mutationFn: () => post(`${BASE}/check`, raw), onSuccess: setResult })
+  const check = useMutation({ mutationFn: () => post(`${BASE}/check`, cleanAiJson(raw)), onSuccess: setResult })
   const save = useMutation({
-    mutationFn: () => post(BASE, raw),
+    mutationFn: () => post(BASE, cleanAiJson(raw)),
     onSuccess: data => {
       setResult(data)
       if (data.saved && data.evaluation) {
