@@ -3,7 +3,7 @@
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ClosingBasketPanel, type BasketSummary } from './ClosingBasketPanel'
+import { ClosingBasketPanel, nextTradingDay, type BasketSummary } from './ClosingBasketPanel'
 
 const gate = (basket: string, label: string) => ({ basket, label, verdict: 'PENDING', days: 3, winsVsRandom: 2, meanNet: 0.42, meanVsRandom: 0.1,
   meanVsAll: -0.05, meanTop1: 1.5, meanClose: 0.2, referenceDays: 9, referenceMeanNet: -0.31 })
@@ -51,22 +51,37 @@ it('loads the picks of an earlier date when it is chosen', async () => {
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/closing-recommendations/baskets?date=2026-12-03'))
 })
 
-it('opens the one-minute price flow of a picked stock above the gate table', async () => {
-  const flow = { stockCode: '005930', date: '2026-12-04', status: 'OK', message: null, live: false, fetchedAt: '2026-12-04T07:00:00Z',
+it('opens the next trading day flow by default and switches to the pick day', async () => {
+  const flow = (date: string) => ({ stockCode: '005930', date, status: 'OK', message: null, live: false, fetchedAt: '2026-12-07T07:00:00Z',
     open: 100, high: 110, low: 95, last: 105, changeFromOpenPct: 5, volume: 3000,
-    bars: [{ time: '09:00', open: 100, high: 101, low: 99, close: 100, volume: 1000 }, { time: '09:01', open: 100, high: 110, low: 95, close: 105, volume: 2000 }] }
-  const fetchMock = vi.fn().mockImplementation(async (url: string) => ({ ok: true, status: 200,
-    json: async () => url.includes('intraday-flow') ? flow : summary }))
+    bars: [{ time: '09:00', open: 100, high: 101, low: 99, close: 100, volume: 1000 }, { time: '09:01', open: 100, high: 110, low: 95, close: 105, volume: 2000 }] })
+  const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+    const date = url.match(/date=([\d-]+)/)?.[1] ?? ''
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay()
+    return { ok: true, status: 200, json: async () => url.includes('session-hours') ? { date, tradingDay: weekday !== 0 && weekday !== 6 }
+      : url.includes('intraday-flow') ? flow(date) : summary }
+  })
   globalThis.fetch = fetchMock as unknown as typeof fetch
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ClosingBasketPanel /></QueryClientProvider>)
 
   fireEvent.click(await screen.findByRole('button', { name: '삼성전자' }))
   expect(await screen.findByLabelText('1분봉 가격 흐름')).toBeInTheDocument()
-  expect(fetchMock).toHaveBeenCalledWith('/api/v1/stocks/005930/intraday-flow?date=2026-12-04')
+  // 12-04(금)에 고른 종목은 주말을 건너 12-07(월) 시가에 팔아요.
+  expect(fetchMock).toHaveBeenCalledWith('/api/v1/stocks/005930/intraday-flow?date=2026-12-07')
+  expect(screen.getByRole('button', { name: '다음 거래일 2026-12-07' })).toHaveAttribute('aria-pressed', 'true')
   const chart = screen.getByLabelText('삼성전자 가격 흐름')
   const gate = screen.getByText(/^판정 \(처음/)
   expect(chart.compareDocumentPosition(gate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
+  fireEvent.click(screen.getByRole('button', { name: '고른 날 2026-12-04' }))
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/stocks/005930/intraday-flow?date=2026-12-04'))
+
   fireEvent.click(screen.getByRole('button', { name: '닫기' }))
   expect(screen.queryByLabelText('삼성전자 가격 흐름')).not.toBeInTheDocument()
+})
+
+it('has no next trading day before it comes', async () => {
+  globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ tradingDay: true }) }) as unknown as typeof fetch
+  expect(await nextTradingDay('2026-12-09', '2026-12-09')).toBeNull()
+  expect(await nextTradingDay('2026-12-09', '2026-12-10')).toBe('2026-12-10')
 })
