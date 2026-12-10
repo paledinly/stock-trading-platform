@@ -2,7 +2,8 @@
  * 마감 후보 바구니(docs/CLOSING_BASKETS.md)예요.
  * 15:15 공식 평가의 최종·관찰 후보에서 미리 정한 방식(A 점수, B 마감 강도, C 거래대금 급증)으로 매일 5종목을 고르고,
  * 그날 종가 매수 → 다음 거래일 시가 매도의 비용 뺀 수익을 무작위·후보 전체와 비교해요. 검증 중이라 추천이 아니에요.
- * 종목을 누르면 고른 날의 1분봉 흐름(PriceFlow, AI 장전과 같은 그래프)이 판정 표 위에 펼쳐져요.
+ * 종목을 누르면 1분봉 흐름(PriceFlow, AI 장전과 같은 그래프)이 판정 표 위에 펼쳐져요.
+ * 기본은 매도하는 다음 거래일이고, 그날이 아직 안 왔으면 고른 날이에요. 버튼으로 바꿔 볼 수 있어요.
  */
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -31,13 +32,42 @@ async function load(date: string | null): Promise<BasketSummary> {
   return response.json()
 }
 
+/** 오늘 날짜(서울, YYYY-MM-DD)예요. */
+const kstToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
+const addDays = (value: string, days: number) => {
+  const day = new Date(`${value}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() + days)
+  return day.toISOString().slice(0, 10)
+}
+
+/**
+ * 하는 일: date 다음 거래일을 구해요(거래일 여부는 서버 session-hours, ClosingTradingCalendar 기준).
+ * 돌려주는 것: 다음 거래일. 그날이 오늘보다 뒤(아직 안 옴)이거나 못 구하면 null.
+ */
+export async function nextTradingDay(date: string, today = kstToday()): Promise<string | null> {
+  for (let i = 1; i <= 10; i++) {
+    const day = addDays(date, i)
+    if (day > today) return null
+    const response = await fetch(`/api/v1/closing-recommendations/session-hours?date=${day}`)
+    if (!response.ok) return null
+    if ((await response.json()).tradingDay) return day
+  }
+  return null
+}
+
 export function ClosingBasketPanel() {
   const [date, setDate] = useState<string | null>(null)
   const [open, setOpen] = useState<{ code: string; name: string } | null>(null)
-  const choose = (value: string) => { setDate(value); setOpen(null) }
+  const [flowDay, setFlowDay] = useState<'pick' | 'next' | null>(null)
+  const choose = (value: string) => { setDate(value); setOpen(null); setFlowDay(null) }
   const summary = useQuery({ queryKey: ['closing-baskets', date], queryFn: () => load(date), placeholderData: keepPreviousData })
   const data = summary.data
   const shown = data?.pickDate ?? data?.latestDate ?? null
+  const next = useQuery({ queryKey: ['next-trading-day', shown], queryFn: () => nextTradingDay(shown!), enabled: open != null && shown != null,
+    staleTime: 10 * 60_000 })
+  const exitDay = next.data ?? null
+  const showNext = exitDay != null && flowDay !== 'pick'
+  const flowDate = showNext ? exitDay : shown
   const dates = data?.pickDates ?? (data?.latestDate ? [data.latestDate] : [])
   const recent = [...(data?.days ?? [])].reverse().slice(0, 10)
   return <section className="closingBaskets" aria-label="후보 바구니">
@@ -51,7 +81,7 @@ export function ClosingBasketPanel() {
           {dates.map(value => <option key={value} value={value}>{value}{value === data.latestDate ? ' (최근)' : ''}</option>)}
         </select></label>}
       </div>
-      <p className="closingNote">종목을 누르면 그날 1분봉 흐름이 판정 표 위에 보여요. 수익은 그날 종가 매수 → 다음 거래일 시가 매도(판정 기준)이고, 괄호는 다음 거래일 종가 매도(참고)예요. 다음 거래일 일봉(18:30 수집)이 들어온 뒤 채점돼요.</p>
+      <p className="closingNote">종목을 누르면 매도하는 다음 거래일(아직이면 고른 날)의 1분봉 흐름이 판정 표 위에 보여요. 수익은 그날 종가 매수 → 다음 거래일 시가 매도(판정 기준)이고, 괄호는 다음 거래일 종가 매도(참고)예요. 다음 거래일 일봉(18:30 수집)이 들어온 뒤 채점돼요.</p>
       <div className="basketPicks">
         {['A', 'B', 'C', 'R'].map(basket => {
           const picks = (data.latest ?? []).filter(pick => pick.basket === basket)
@@ -69,9 +99,15 @@ export function ClosingBasketPanel() {
         })}
       </div>
       {open && shown && <div className="basketFlow">
-        <div className="basketFlowHead"><h3>{open.name} <small>{open.code} · {shown} 1분봉 (이날 종가에 사서 다음 거래일 시가에 팔아요)</small></h3>
-          <button type="button" onClick={() => setOpen(null)}>닫기</button></div>
-        <PriceFlow code={open.code} date={shown} name={open.name} />
+        <div className="basketFlowHead"><h3>{open.name} <small>{open.code} · {flowDate} 1분봉 ({showNext ? '매도일: 이날 시가에 팔아요' : '고른 날: 이날 종가에 사요'})</small></h3>
+          <span className="basketFlowDays" role="group" aria-label="그래프 날짜">
+            <button type="button" aria-pressed={!showNext} onClick={() => setFlowDay('pick')}>고른 날 {shown}</button>
+            <button type="button" aria-pressed={showNext} disabled={exitDay == null} title={exitDay == null ? '다음 거래일이 아직 오지 않았어요' : undefined}
+              onClick={() => setFlowDay('next')}>다음 거래일 {exitDay ?? '(아직)'}</button>
+            <button type="button" onClick={() => setOpen(null)}>닫기</button>
+          </span></div>
+        {next.isLoading ? <p className="closingNote">다음 거래일을 확인하는 중이에요.</p>
+          : flowDate && <PriceFlow code={open.code} date={flowDate} name={open.name} />}
       </div>}
       <h3>판정 (처음 {data.gateDays}일, 무작위를 이긴 날 {data.gateWinDays}일 이상)</h3>
       <div className="basketTable">
