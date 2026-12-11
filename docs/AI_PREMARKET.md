@@ -4,7 +4,7 @@ ChatGPT가 장 시작 전에 고른 종목을 기록하고, 장 마감 뒤 실�
 
 ## 매일 하는 일
 
-1. Web `AI 장전` 화면에서 "ChatGPT 프롬프트 보기" → "프롬프트 복사". 분석 대상 거래일과 JSON 예시가 채워져 있다. v5.0 프롬프트는 NXT 프리마켓(08:00~08:50)을 보도록 **08:35~08:45 실행**을 권한다.
+1. Web `AI 장전` 화면에서 "ChatGPT 프롬프트 보기" → "프롬프트 복사". 분석 대상 거래일과 JSON 예시가 채워져 있다. v6.0(v5.0도 같다) 프롬프트는 NXT 프리마켓(08:00~08:50)을 보므로 **08:35~08:45 실행**을 권한다.
 2. ChatGPT에 붙여넣고, 나온 JSON을 화면 입력 칸에 넣는다.
 3. "검사만 하기"로 오류를 확인하고 "검사 후 저장". **장 시작(09:00, 특별 개장일은 그 시각) 전에 저장해야 집계된다.**
 4. 다시 넣으면 새 판으로 저장된다. 장 시작 전 마지막 판만 집계한다. 장 시작 뒤 판은 저장만 한다. 실시간 감시(2단계)는 08:50에 그날 계획을 불러오고, 장 시작 전에 새 판이 오면 30초 안에 바꾼다. 그래서 08:50~09:00에 저장한 판도 감시에 쓰인다.
@@ -12,7 +12,7 @@ ChatGPT가 장 시작 전에 고른 종목을 기록하고, 장 마감 뒤 실�
 
 ## JSON 규격 `ai-premarket-v5` (2026-11-20 배포 뒤부터)
 
-프롬프트는 사용자가 정한 원문 [`ai-premarket-v5.prompt.md`](../backend/src/main/resources/ai-premarket/ai-premarket-v5.prompt.md)(`promptVersion` `premarket-v5.0`)이다. 출력 예시 [`ai-premarket-v5.example.json`](../backend/src/main/resources/ai-premarket/ai-premarket-v5.example.json)은 프롬프트 16절 자리(`{{example}}`)에 들어간다. 화면의 프롬프트 복사는 v5.0을 준다. v4·v4.2 답도 계속 받는다.
+프롬프트는 2026-12-11부터 사용자가 정한 원문 v6.0 [`ai-premarket-v6.prompt.md`](../backend/src/main/resources/ai-premarket/ai-premarket-v6.prompt.md)(`promptVersion` `premarket-v6.0`)이다. v6.0 원문(1~6절)은 조사·선정 지시를 짧게 다시 쓰고, 규칙 A와 JSON은 "기존 v5.0 그대로"라고만 적는다. 새 ChatGPT 대화는 v5.0을 모르므로, v5.0의 규칙 A·손절/익절·데이터/NXT 필드·JSON 구조·호환성 검증(9~12, 14~17절)을 원문 뒤 **부록**으로 그대로 붙였다(프롬프트 버전만 `premarket-v6.0`). 출력 예시 [`ai-premarket-v6.example.json`](../backend/src/main/resources/ai-premarket/ai-premarket-v6.example.json)(v5 예시와 `promptVersion`만 다름)은 부록 16절 자리(`{{example}}`)에 들어간다. JSON 규격(`schemaVersion` `ai-premarket-v5`)·검사·저장·채점은 바뀌지 않았다. v5.0 원문 [`ai-premarket-v5.prompt.md`](../backend/src/main/resources/ai-premarket/ai-premarket-v5.prompt.md)는 남겨 두며, v4·v4.2·v5.0 답도 계속 받는다.
 
 v5가 v4와 다른 점은 **당일 NXT 프리마켓 관찰**뿐이다. 진입 조건(규칙 A), 종목·판단 칸, 채점은 v4와 같다.
 
@@ -25,7 +25,7 @@ v5가 v4와 다른 점은 **당일 NXT 프리마켓 관찰**뿐이다. 진입 �
 | `priceRetention` | 현재가·고가·저가가 있으면 (현재가 − 저가) / (고가 − 저가)로 다시 계산해(0.8 이상 NEAR_HIGH, 0.2 이하 NEAR_LOW) 다르면 경고 | AI가 적은 값 그대로 |
 
 - NXT 값은 **AI가 웹에서 보고 적은 값**이다. 프로그램이 NXT 시세를 받지 않으며, 실시간 감시·규칙 A·채점에 쓰지 않는다. 나중에 "NXT 확인 종목 vs NXT 자료 없는 종목", "고가권 유지 종목" 같이 나눠 보는 데만 쓴다.
-- 판정(ADR-012 1단계 20채점일, 2단계)은 바꾸지 않았다. v4.2와 v5.0 판은 같은 기준으로 함께 센다. 프롬프트별로 나눠 보려면 `prompt_version`을 쓴다.
+- 판정(ADR-012 1단계 20채점일, 2단계)은 바꾸지 않았다. v4.2·v5.0·v6.0 판은 같은 기준으로 함께 센다. 프롬프트별로 나눠 보려면 `prompt_version`을 쓴다.
 - 분석 시각이 08:35~08:45로 늦어지면서 장 시작 전 저장 여유가 15~25분으로 줄었다. 09:00을 넘기면 집계에서 빠진다.
 
 ## JSON 규격 `ai-premarket-v4` (11-12 ~ 11-20)

@@ -308,6 +308,24 @@ class AiPlanValidatorTest {
     }
 
     /**
+     * 기대: v6.0 프롬프트(2026-12-11)는 v5 스키마를 그대로 쓰고 promptVersion만 premarket-v6.0이에요.
+     * 화면이 내려주는 v6 예시도 경고 없이 저장되고, 규칙 A가 진입 조건을 그대로 읽어요.
+     */
+    @Test
+    void acceptsTheVersionSixPromptExample() throws Exception {
+        var mapper = new ObjectMapper();
+        var root = example(mapper, "ai-premarket-v6");
+
+        var result = beforeOpen().validate(mapper.writeValueAsString(root));
+
+        assertThat(result.errors()).isEmpty();
+        assertThat(result.warnings()).noneMatch(w -> w.contains("nxtPremarket")).noneMatch(w -> w.contains("규칙 A"));
+        assertThat(result.plan().schemaVersion()).isEqualTo("ai-premarket-v5");
+        assertThat(result.plan().promptVersion()).isEqualTo("premarket-v6.0");
+        assertThat(com.sunmo.stockplatform.aiplan.realtime.AiCondition.parse(root.withArray("picks").get(0)).supported()).isTrue();
+    }
+
+    /**
      * 기대: 당일 NXT 값을 확인한 종목은 숫자·추세·유지력·기준 시각을 저장하고 verified를 인정해요.
      * 유지력이 계산과 다르거나, 근거 없이 verified=true면 경고하고(검증 안 됨으로 저장), 기준 시각이 미래면 저장을 막아요.
      */
