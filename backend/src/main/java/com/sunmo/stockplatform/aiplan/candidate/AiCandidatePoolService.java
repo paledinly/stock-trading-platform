@@ -41,6 +41,8 @@ public class AiCandidatePoolService {
     public static final int POOL_SIZE = 40;
     /** 이 시각(대상 거래일, 한국 시간) 전에는 카드를 고정하지 않아요. 해외 지수(07:50 수집)가 들어온 뒤예요. */
     static final LocalTime FREEZE_FROM = LocalTime.of(7, 55);
+    /** 이 시각(한국 시간) 전까지는 장이 열린 뒤에도 그날을 대상 거래일로 봐요(2026-12-14 사용자 요청). 장 시작 뒤 판은 집계에서 빠져요. */
+    public static final LocalTime SAME_DAY_UNTIL = LocalTime.of(10, 0);
     // 그날 일봉이 이보다 적으면 아직 덜 들어온 것으로 봐요.
     static final int MIN_DAILY_ROWS = 100;
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -67,15 +69,22 @@ public class AiCandidatePoolService {
         this.universe = universe;
     }
 
-    /** 하는 일: 다음에 평가할 거래일이에요. 오늘이 거래일이고 장 시작 전이면 오늘, 아니면 다음 거래일이에요. */
+    /** 하는 일: 다음에 평가할 거래일이에요. 오늘이 거래일이고 10:00(특별 개장일은 개장 시각) 전이면 오늘, 아니면 다음 거래일이에요. */
     public LocalDate targetDate() {
         LocalDate today = calendar.today();
-        return calendar.isTradingDay(today) && calendar.now().isBefore(calendar.open(today))
+        return calendar.isTradingDay(today) && calendar.now().isBefore(sameDayCutoff(calendar, today))
                 ? today : calendar.nextTradingDay(today);
     }
 
+    /** 하는 일: 그날을 대상 거래일로 보는 마지막 시각이에요. 10:00 KST와 개장 시각 중 늦은 쪽이에요. */
+    public static Instant sameDayCutoff(ClosingTradingCalendar calendar, LocalDate day) {
+        Instant until = day.atTime(SAME_DAY_UNTIL).atZone(SEOUL).toInstant();
+        Instant open = calendar.open(day);
+        return open.isAfter(until) ? open : until;
+    }
+
     /**
-     * 하는 일: 대상 거래일의 명단과 카드를 돌려줘요. 저장본이 있으면 그대로, 고정 시간대면 만들어 저장, 아니면 미리보기예요.
+     * 하는 일: 대상 거래일의 명단과 카드를 돌려줘요. 저장본이 있으면 그대로, 고정 시간대(07:55~10:00)면 만들어 저장, 아니면 미리보기예요.
      * 전일 일봉이 아직 없으면 409예요.
      */
     @Transactional
@@ -86,7 +95,7 @@ public class AiCandidatePoolService {
             return saved;
         Instant now = calendar.now();
         boolean freeze = calendar.today().equals(target) && !now.atZone(SEOUL).toLocalTime().isBefore(FREEZE_FROM)
-                && now.isBefore(calendar.open(target));
+                && now.isBefore(sameDayCutoff(calendar, target));
         Pool built = build(target, now, freeze);
         if (!freeze)
             return built;
@@ -141,7 +150,7 @@ public class AiCandidatePoolService {
         }
         String poolId = poolId(stocks);
         String card = card(target, dataDate, poolId, now, stocks, bars);
-        String message = freeze ? null : "미리보기예요. 대상 거래일 " + FREEZE_FROM + " ~ 장 시작 사이에 열면 명단이 고정되고 응답을 받을 수 있어요.";
+        String message = freeze ? null : "미리보기예요. 대상 거래일 " + FREEZE_FROM + " ~ " + SAME_DAY_UNTIL + " 사이에 열면 명단이 고정되고 응답을 받을 수 있어요.";
         return new Pool(target, poolId, dataDate, now, false, message, List.copyOf(stocks), card);
     }
 
