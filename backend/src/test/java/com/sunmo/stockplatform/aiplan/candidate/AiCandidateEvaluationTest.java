@@ -114,6 +114,25 @@ class AiCandidateEvaluationTest {
         assertThat(pools(SUBMIT).current().poolId()).isEqualTo(frozen.poolId());
     }
 
+    /**
+     * 10:00 전에는 장이 열린 뒤에도 그날이 대상이라 처음 열면 명단을 고정하고 응답을 받아요. 장 시작 뒤 판이라 집계에서는 빠져요.
+     * 10:00부터는 다음 거래일이 대상이에요.
+     */
+    @Test
+    void keepsTheSameDayUntilTenAfterTheOpen() throws Exception {
+        AiCandidatePoolService.Pool pool = pools(LATE).current();
+        assertThat(pool.targetDate()).isEqualTo(TARGET);
+        assertThat(pool.stored()).isTrue();
+
+        AiCandidateService.SubmitResult late = service(LATE).submit(answer(pool, Set.of(1L), Set.of(), 40));
+        assertThat(late.errors()).isEmpty();
+        assertThat(late.evaluation().onTime()).isFalse();
+        assertThat(late.evaluation().counted()).isFalse();
+
+        assertThat(pools("2026-11-20T00:59:00Z").targetDate()).isEqualTo(TARGET);
+        assertThat(pools("2026-11-20T01:00:00Z").targetDate()).isEqualTo(LocalDate.of(2026, 11, 23));
+    }
+
     /** 장 시작 전 첫 판만 집계하고, 빠진 종목·A 6개·다른 poolId는 거부해요. */
     @Test
     void countsOnlyTheFirstOnTimeEvaluation() throws Exception {

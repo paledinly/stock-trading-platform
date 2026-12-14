@@ -69,7 +69,7 @@ public class AiCandidateValidator {
         if (!SCHEMA_VERSION.equals(text(root, "schemaVersion")))
             errors.add("schemaVersion은 " + SCHEMA_VERSION + "이어야 해요.");
         if (pool == null) {
-            errors.add("저장된 후보 명단이 없어요. 카드를 대상 거래일 07:55 ~ 장 시작 사이에 연 뒤 다시 넣어 주세요.");
+            errors.add("저장된 후보 명단이 없어요. 카드를 대상 거래일 07:55 ~ 10:00 사이에 연 뒤 다시 넣어 주세요.");
             return new Result(errors, warnings, null);
         }
         LocalDate targetDate = null;
